@@ -7,7 +7,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import BlotFormatter from 'quill-blot-formatter';
 import Header from "@/components/Header";
 import BulkBlogs from "@/components/BulkBlogs";
-
 const Table = Quill.import('modules/table');
 
 Quill.register({
