@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import BlotFormatter from 'quill-blot-formatter';
 import Header from "@/components/Header";
+import BulkBlogs from "@/components/BulkBlogs";
 
 const Table = Quill.import('modules/table');
 
@@ -39,6 +40,9 @@ const BlogEditor = () => {
   const [content, setContent] = useState('');
   const [previewMode, setPreviewMode] = useState('none'); 
   
+  // --- Bulk Import Modal State ---
+  const [showImportModal, setShowImportModal] = useState(false);
+
   // --- Table Modal State ---
   const [showTableModal, setShowTableModal] = useState(false);
   const [tableRows, setTableRows] = useState(3);
@@ -55,7 +59,7 @@ const BlogEditor = () => {
   const [metaTitle, setMetaTitle] = useState('');
   const [metaDescription, setMetaDescription] = useState('');
 
-  // --- Author States (Now pulling from API instead of Local Storage) ---
+  // --- Author States ---
   const [authorsList, setAuthorsList] = useState([]);
   const [isAddingNewAuthor, setIsAddingNewAuthor] = useState(true);
   const [editingAuthorOriginalName, setEditingAuthorOriginalName] = useState(null);
@@ -74,7 +78,6 @@ const BlogEditor = () => {
         const res = await axios.get(authorsEndpoint);
         setAuthorsList(res.data);
         
-        // If authors exist in DB, select the first one by default
         if (res.data.length > 0) {
           const firstAuthor = res.data[0];
           setAuthorName(firstAuthor.name);
@@ -144,7 +147,6 @@ const BlogEditor = () => {
     if (!window.confirm(`Are you sure you want to permanently delete ${authorNameToDelete} from the database?`)) return;
     
     try {
-      // Correctly call the DELETE route by name
       await axios.delete(`${SERVER_URL}/api/authors/${encodeURIComponent(authorNameToDelete)}`);
       
       const updatedAuthors = authorsList.filter(a => a.name !== authorNameToDelete);
@@ -180,20 +182,16 @@ const BlogEditor = () => {
     };
 
     try {
-      // POST to the dedicated author collection API (handles upsert)
       const res = await axios.post(`${SERVER_URL}/api/authors`, newAuthorPayload);
       const savedAuthor = res.data;
 
-      // Update local list state
       setAuthorsList(prev => {
         const index = prev.findIndex(a => a.name.toLowerCase() === savedAuthor.name.toLowerCase());
         if (index !== -1) {
-          // Replace existing entry
           const newList = [...prev];
           newList[index] = savedAuthor;
           return newList;
         }
-        // Append new entry and sort
         return [...prev, savedAuthor].sort((a, b) => a.name.localeCompare(b.name));
       });
 
@@ -319,26 +317,25 @@ const BlogEditor = () => {
   };
 
   const handleTableAction = (e, action) => {
-    e.preventDefault(); // Prevents editor from losing focus
+    e.preventDefault();
     const editor = quillRef.current?.getEditor();
     if (!editor) return;
     
     try {
-        const tableModule = editor.getModule('table');
-        if (action === 'delete') {
-            tableModule.deleteTable();
-            setShowTableModal(false);
-        } else if (action === 'row') {
-            tableModule.insertRowBelow();
-        } else if (action === 'col') {
-            tableModule.insertColumnRight();
-        }
+      const tableModule = editor.getModule('table');
+      if (action === 'delete') {
+        tableModule.deleteTable();
+        setShowTableModal(false);
+      } else if (action === 'row') {
+        tableModule.insertRowBelow();
+      } else if (action === 'col') {
+        tableModule.insertColumnRight();
+      }
     } catch (err) {
-        alert("Please click inside a table first to modify it.");
+      alert("Please click inside a table first to modify it.");
     }
   };
 
-  // Memoized Quill Modules
   const modules = useMemo(() => ({
     toolbar: {
       container: [
@@ -354,17 +351,17 @@ const BlogEditor = () => {
       handlers: { 
         image: imageHandler,
         table: function() {
-            setShowTableModal(prev => !prev);
+          setShowTableModal(prev => !prev);
         }
       }
     },
     table: true,
     blotFormatter: {
-        overlay: {
-            style: {
-                border: '2px solid #1A4484',
-            }
+      overlay: {
+        style: {
+          border: '2px solid #1A4484',
         }
+      }
     } 
   }), []);
 
@@ -374,15 +371,14 @@ const BlogEditor = () => {
     if (!title.trim()) return alert("Please enter a title.");
     if (!content || content === '<p><br></p>') return alert("Please write some content.");
     if (!featuredImageUrl) {
-        if (featuredImageFile) return alert('Please click "Confirm Upload" on your cover image first.');
-        return alert('Featured image is required!');
+      if (featuredImageFile) return alert('Please click "Confirm Upload" on your cover image first.');
+      return alert('Featured image is required!');
     }
     if (selectedSites.length === 0) return alert('Please select at least one website.');
     if (!authorName.trim()) return alert('Author name is required!');
 
     const publishEndpoint = SERVER_URL.endsWith('/api') ? '/blogs' : '/api/blogs';
     
-    // Explicitly construct the payload to ensure Author and SEO data are sent correctly
     const payload = { 
       title: title.trim(), 
       content: content, 
@@ -444,8 +440,9 @@ const BlogEditor = () => {
     <div className="relative min-h-screen font-sans text-slate-900 selection:bg-[#FFED00] selection:text-black pb-20 bg-slate-50 overflow-x-clip">
       
       {/* Subtle Premium Background Pattern */}
-      <div className="fixed inset-0 z-0 opacity-[0.03] pointer-events-none" 
-           style={{ backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '32px 32px' }} 
+      <div
+        className="fixed inset-0 z-0 opacity-[0.03] pointer-events-none"
+        style={{ backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '32px 32px' }}
       />
       
       {/* Soft Glow Effects */}
@@ -458,15 +455,15 @@ const BlogEditor = () => {
         .studio-editor .ql-container.ql-snow { border: none !important; font-family: ${fontFamily} !important; background: transparent; }
         
         .studio-editor .ql-toolbar.ql-snow { 
-            border: none !important; 
-            border-bottom: 1px solid rgba(226, 232, 240, 0.6) !important; 
-            padding: 16px 32px !important; 
-            position: sticky !important; 
-            top: 16px !important; 
-            background: rgba(255, 255, 255, 0.95) !important; 
-            backdrop-filter: blur(12px); 
-            z-index: 40 !important; 
-            border-radius: 2rem 2rem 0 0; 
+          border: none !important; 
+          border-bottom: 1px solid rgba(226, 232, 240, 0.6) !important; 
+          padding: 16px 32px !important; 
+          position: sticky !important; 
+          top: 16px !important; 
+          background: rgba(255, 255, 255, 0.95) !important; 
+          backdrop-filter: blur(12px); 
+          z-index: 40 !important; 
+          border-radius: 2rem 2rem 0 0; 
         }
 
         .studio-editor .ql-editor { padding: 40px !important; min-height: 500px; line-height: ${lineHeight}; letter-spacing: ${letterSpacing}; color: #1e293b; }
@@ -498,6 +495,29 @@ const BlogEditor = () => {
       {/* Global Header */}
       <Header />
 
+      {/* --- WORDPRESS BULK IMPORT MODAL --- */}
+      <AnimatePresence>
+        {showImportModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowImportModal(false)}
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative z-10 w-full max-w-3xl shadow-2xl"
+            >
+              <BulkBlogs onClose={() => setShowImportModal(false)} />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Clean Toolbar Row */}
       <div className="max-w-[1500px] mx-auto px-6 lg:px-10 pt-8 pb-2 flex justify-between items-center relative z-10">
         <div className="hidden md:flex bg-white shadow-sm p-1 rounded-xl border border-slate-200/60">
@@ -512,13 +532,22 @@ const BlogEditor = () => {
           ))}
         </div>
 
-        <button 
-          form="blog-form" 
-          type="submit" 
-          className="bg-[#1A4484] hover:bg-slate-900 text-white rounded-full text-xs font-black uppercase tracking-widest transition-all shadow-[0_4px_14px_0_rgba(26,68,132,0.39)] hover:shadow-[0_6px_20px_rgba(26,68,132,0.23)] px-8 py-3 relative z-10"
-        >
-          Publish Post
-        </button>
+        <div className="flex items-center gap-4">
+          <button 
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            className="bg-white hover:bg-slate-50 text-[#1A4484] border border-[#1A4484]/20 rounded-full text-xs font-black uppercase tracking-widest transition-all px-6 py-3 relative z-10"
+          >
+            Bulk Import
+          </button>
+          <button 
+            form="blog-form" 
+            type="submit" 
+            className="bg-[#1A4484] hover:bg-slate-900 text-white rounded-full text-xs font-black uppercase tracking-widest transition-all shadow-[0_4px_14px_0_rgba(26,68,132,0.39)] hover:shadow-[0_6px_20px_rgba(26,68,132,0.23)] px-8 py-3 relative z-10"
+          >
+            Publish Post
+          </button>
+        </div>
       </div>
 
       <main className="max-w-[1500px] mx-auto grid grid-cols-1 xl:grid-cols-12 gap-8 p-6 lg:px-10 pb-10 relative z-10">
@@ -545,63 +574,63 @@ const BlogEditor = () => {
                         className="absolute top-[130px] left-1/2 -translate-x-1/2 z-[100] w-[320px] bg-white border border-slate-200 shadow-2xl rounded-2xl p-6"
                       >
                         <div className="flex justify-between items-center mb-4">
-                            <h4 className="text-lg font-bold text-slate-800">Table Settings</h4>
-                            <button onClick={() => setShowTableModal(false)} className="text-slate-400 hover:text-[#1A4484] transition-colors">✕</button>
+                          <h4 className="text-lg font-bold text-slate-800">Table Settings</h4>
+                          <button onClick={() => setShowTableModal(false)} className="text-slate-400 hover:text-[#1A4484] transition-colors">✕</button>
                         </div>
                         
                         <div className="flex gap-4 mb-4">
-                            <div className="flex-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Rows</label>
-                                <input 
-                                    type="number" min={1} max={20} 
-                                    value={tableRows} 
-                                    onChange={(e) => setTableRows(parseInt(e.target.value))}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold"
-                                />
-                            </div>
-                            <div className="flex-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Columns</label>
-                                <input 
-                                    type="number" min={1} max={10} 
-                                    value={tableCols} 
-                                    onChange={(e) => setTableCols(parseInt(e.target.value))}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold"
-                                />
-                            </div>
+                          <div className="flex-1">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Rows</label>
+                            <input 
+                              type="number" min={1} max={20} 
+                              value={tableRows} 
+                              onChange={(e) => setTableRows(parseInt(e.target.value))}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold"
+                            />
+                          </div>
+                          <div className="flex-1">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Columns</label>
+                            <input 
+                              type="number" min={1} max={10} 
+                              value={tableCols} 
+                              onChange={(e) => setTableCols(parseInt(e.target.value))}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold"
+                            />
+                          </div>
                         </div>
                         <button 
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={handleInsertTable}
-                            className="w-full py-3 bg-[#1A4484] text-white rounded-xl font-bold text-sm shadow-lg shadow-[#1A4484]/20 hover:bg-slate-800 transition-colors mb-5"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={handleInsertTable}
+                          className="w-full py-3 bg-[#1A4484] text-white rounded-xl font-bold text-sm shadow-lg shadow-[#1A4484]/20 hover:bg-slate-800 transition-colors mb-5"
                         >
-                            Insert New Table
+                          Insert New Table
                         </button>
 
                         <div className="pt-4 border-t border-slate-100">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block text-center">Edit Current Table</label>
-                            <div className="grid grid-cols-3 gap-2">
-                                <button 
-                                  onMouseDown={(e) => e.preventDefault()} 
-                                  onClick={(e) => handleTableAction(e, 'row')} 
-                                  className="py-2 bg-slate-100 text-slate-600 rounded-lg text-[11px] font-bold hover:bg-slate-200 transition-colors"
-                                >
-                                  + Row
-                                </button>
-                                <button 
-                                  onMouseDown={(e) => e.preventDefault()} 
-                                  onClick={(e) => handleTableAction(e, 'col')} 
-                                  className="py-2 bg-slate-100 text-slate-600 rounded-lg text-[11px] font-bold hover:bg-slate-200 transition-colors"
-                                >
-                                  + Col
-                                </button>
-                                <button 
-                                  onMouseDown={(e) => e.preventDefault()} 
-                                  onClick={(e) => handleTableAction(e, 'delete')} 
-                                  className="py-2 bg-red-50 text-red-600 rounded-lg text-[11px] font-bold hover:bg-red-100 transition-colors"
-                                >
-                                  Delete
-                                </button>
-                            </div>
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block text-center">Edit Current Table</label>
+                          <div className="grid grid-cols-3 gap-2">
+                            <button 
+                              onMouseDown={(e) => e.preventDefault()} 
+                              onClick={(e) => handleTableAction(e, 'row')} 
+                              className="py-2 bg-slate-100 text-slate-600 rounded-lg text-[11px] font-bold hover:bg-slate-200 transition-colors"
+                            >
+                              + Row
+                            </button>
+                            <button 
+                              onMouseDown={(e) => e.preventDefault()} 
+                              onClick={(e) => handleTableAction(e, 'col')} 
+                              className="py-2 bg-slate-100 text-slate-600 rounded-lg text-[11px] font-bold hover:bg-slate-200 transition-colors"
+                            >
+                              + Col
+                            </button>
+                            <button 
+                              onMouseDown={(e) => e.preventDefault()} 
+                              onClick={(e) => handleTableAction(e, 'delete')} 
+                              className="py-2 bg-red-50 text-red-600 rounded-lg text-[11px] font-bold hover:bg-red-100 transition-colors"
+                            >
+                              Delete
+                            </button>
+                          </div>
                         </div>
                       </motion.div>
                     )}
@@ -728,58 +757,58 @@ const BlogEditor = () => {
               </motion.div>
             </>
           ) : (
-              <div className="w-full max-w-7xl mx-auto px-6 py-16 bg-white/80 rounded-[3rem] shadow-xl flex flex-col xl:flex-row gap-12 items-start mt-4">
-                <div className="flex-1 min-w-0 w-full py-8 pr-8 pl-0 sm:py-12 sm:pr-12 sm:pl-0 md:py-20 md:pr-20 md:pl-0">
-                  {featuredImagePreview && (
-                    <div className="mb-10 rounded-2xl overflow-hidden shadow-sm">
-                      <img src={featuredImagePreview} alt="Cover" className="w-full h-auto object-cover max-h-[500px]" />
-                    </div>
-                  )}
-
-                  <h1 className="text-4xl md:text-5xl lg:text-6xl font-black mb-12 leading-[1.1] text-slate-900 tracking-tight" style={{ fontFamily }}>
-                    {title || 'Untitled Post'}
-                  </h1>
-
-                  <div className="preview-content w-full max-w-none">
-                    <div className="ql-editor" dangerouslySetInnerHTML={{ __html: processContent(content) }} />
+            <div className="w-full max-w-7xl mx-auto px-6 py-16 bg-white/80 rounded-[3rem] shadow-xl flex flex-col xl:flex-row gap-12 items-start mt-4">
+              <div className="flex-1 min-w-0 w-full py-8 pr-8 pl-0 sm:py-12 sm:pr-12 sm:pl-0 md:py-20 md:pr-20 md:pl-0">
+                {featuredImagePreview && (
+                  <div className="mb-10 rounded-2xl overflow-hidden shadow-sm">
+                    <img src={featuredImagePreview} alt="Cover" className="w-full h-auto object-cover max-h-[500px]" />
                   </div>
+                )}
 
-                  {faqs.length > 0 && (
-                    <div className="pt-16 mt-12 border-t border-slate-100">
-                      <div className="mb-12">
-                        <h2 className="text-[32px] md:text-[52px] font-semibold text-gray-900 leading-[1.3] tracking-tight">
-                          Frequently Asked Questions
-                        </h2>
-                      </div>
-                      <div className="flex flex-col gap-4">
-                        {faqs.map((faq, index) => (
-                          <div key={index} className="group w-full bg-white/60 backdrop-blur-md border border-gray-200/60 shadow-sm rounded-[1.8rem] overflow-hidden transition-all duration-500">
-                             <div className="w-full flex items-center justify-between p-7 text-left">
-                               <span className="text-base md:text-lg font-semibold text-gray-900">
-                                 {faq.question}
-                               </span>
-                               <div className="shrink-0 ml-4 w-10 h-10 rounded-xl flex items-center justify-center bg-[#1A4484]/10 text-[#1A4484]">
-                                 ↓
-                               </div>
-                             </div>
-                             <div className="px-7 pb-7">
-                               <div className="pt-5 border-t border-gray-100 text-gray-600 text-sm md:text-base leading-relaxed">
-                                 {faq.answer}
-                               </div>
-                             </div>
-                          </div>
-                        ))}
-                      </div>
+                <h1 className="text-4xl md:text-5xl lg:text-6xl font-black mb-12 leading-[1.1] text-slate-900 tracking-tight" style={{ fontFamily }}>
+                  {title || 'Untitled Post'}
+                </h1>
+
+                <div className="preview-content w-full max-w-none">
+                  <div className="ql-editor" dangerouslySetInnerHTML={{ __html: processContent(content) }} />
+                </div>
+
+                {faqs.length > 0 && (
+                  <div className="pt-16 mt-12 border-t border-slate-100">
+                    <div className="mb-12">
+                      <h2 className="text-[32px] md:text-[52px] font-semibold text-gray-900 leading-[1.3] tracking-tight">
+                        Frequently Asked Questions
+                      </h2>
                     </div>
-                  )}
-                </div>
-
-                <div className="hidden xl:flex w-[400px] shrink-0 sticky top-24 h-[500px] border-2 border-dashed border-slate-300 rounded-[2.5rem] bg-slate-50/50 flex-col items-center justify-center p-8 text-center text-slate-500">
-                    <span className="text-5xl mb-4">📐</span>
-                    <h4 className="font-black text-xl mb-2 text-slate-700">Sidebar Placeholder</h4>
-                    <p className="text-sm">Content preview matches the live desktop view.</p>
-                </div>
+                    <div className="flex flex-col gap-4">
+                      {faqs.map((faq, index) => (
+                        <div key={index} className="group w-full bg-white/60 backdrop-blur-md border border-gray-200/60 shadow-sm rounded-[1.8rem] overflow-hidden transition-all duration-500">
+                          <div className="w-full flex items-center justify-between p-7 text-left">
+                            <span className="text-base md:text-lg font-semibold text-gray-900">
+                              {faq.question}
+                            </span>
+                            <div className="shrink-0 ml-4 w-10 h-10 rounded-xl flex items-center justify-center bg-[#1A4484]/10 text-[#1A4484]">
+                              ↓
+                            </div>
+                          </div>
+                          <div className="px-7 pb-7">
+                            <div className="pt-5 border-t border-gray-100 text-gray-600 text-sm md:text-base leading-relaxed">
+                              {faq.answer}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
+
+              <div className="hidden xl:flex w-[400px] shrink-0 sticky top-24 h-[500px] border-2 border-dashed border-slate-300 rounded-[2.5rem] bg-slate-50/50 flex-col items-center justify-center p-8 text-center text-slate-500">
+                <span className="text-5xl mb-4">📐</span>
+                <h4 className="font-black text-xl mb-2 text-slate-700">Sidebar Placeholder</h4>
+                <p className="text-sm">Content preview matches the live desktop view.</p>
+              </div>
+            </div>
           )}
         </div>
 
@@ -787,10 +816,10 @@ const BlogEditor = () => {
         {previewMode === 'none' && (
           <aside className="xl:col-span-4 space-y-6">
             <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.5, delay: 0.3, ease: "easeOut" }}
-                className="space-y-6 w-full"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, delay: 0.3, ease: "easeOut" }}
+              className="space-y-6 w-full"
             >
               <div className="bg-white/80 backdrop-blur-xl rounded-[2rem] border border-slate-200/60 shadow-sm overflow-hidden relative">
                 <button 
@@ -876,7 +905,7 @@ const BlogEditor = () => {
                             <img src={featuredImagePreview} className="w-full h-48 object-cover rounded-[1.5rem]" alt="Preview" />
                             {!featuredImageUrl && (
                               <button onClick={uploadFeaturedImage} type="button" className="w-full py-3.5 bg-yellow-400 font-bold rounded-xl text-xs uppercase tracking-widest text-slate-900 hover:bg-[#FFED00]">
-                                  {isUploadingImage ? 'Uploading...' : 'Confirm Upload'}
+                                {isUploadingImage ? 'Uploading...' : 'Confirm Upload'}
                               </button>
                             )}
                             <button onClick={clearFeaturedImage} type="button" className="w-full py-3.5 bg-slate-100 font-bold rounded-xl text-xs uppercase hover:bg-slate-200">Remove Image</button>
@@ -884,25 +913,25 @@ const BlogEditor = () => {
                         )}
 
                         <div className="mt-6 pt-6 border-t border-slate-100 space-y-4">
-                            <div>
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Meta Title</label>
-                                <input 
-                                    type="text" value={metaTitle} 
-                                    onChange={(e) => setMetaTitle(e.target.value)}
-                                    placeholder="SEO Title..."
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Meta Description</label>
-                                <textarea 
-                                    value={metaDescription} 
-                                    onChange={(e) => setMetaDescription(e.target.value)}
-                                    placeholder="SEO Description..."
-                                    rows={3}
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold text-sm resize-none"
-                                />
-                            </div>
+                          <div>
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Meta Title</label>
+                            <input 
+                              type="text" value={metaTitle} 
+                              onChange={(e) => setMetaTitle(e.target.value)}
+                              placeholder="SEO Title..."
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Meta Description</label>
+                            <textarea 
+                              value={metaDescription} 
+                              onChange={(e) => setMetaDescription(e.target.value)}
+                              placeholder="SEO Description..."
+                              rows={3}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 outline-none focus:ring-2 focus:ring-[#1A4484] font-bold text-sm resize-none"
+                            />
+                          </div>
                         </div>
                       </div>
                     </motion.div>
@@ -1009,10 +1038,10 @@ const BlogEditor = () => {
                               />
                             </div>
                             <div className="flex gap-2 pt-2">
-                               {authorsList.length > 0 && <button type="button" onClick={() => { setEditingAuthorOriginalName(null); setIsAddingNewAuthor(false); if (!authorsList.find(a => a.name === authorName)) handleSelectAuthor(authorsList[0]); }} className="flex-1 py-3 bg-slate-100 font-bold rounded-xl text-xs uppercase text-slate-600 hover:bg-slate-200 transition-colors">Cancel</button>}
-                               <button type="button" onClick={handleSaveNewAuthor} className="flex-1 py-3 bg-[#1A4484] font-bold rounded-xl text-xs uppercase text-white hover:bg-slate-900 transition-colors shadow-md">
-                                 {editingAuthorOriginalName ? 'Update Author' : 'Save Author'}
-                               </button>
+                              {authorsList.length > 0 && <button type="button" onClick={() => { setEditingAuthorOriginalName(null); setIsAddingNewAuthor(false); if (!authorsList.find(a => a.name === authorName)) handleSelectAuthor(authorsList[0]); }} className="flex-1 py-3 bg-slate-100 font-bold rounded-xl text-xs uppercase text-slate-600 hover:bg-slate-200 transition-colors">Cancel</button>}
+                              <button type="button" onClick={handleSaveNewAuthor} className="flex-1 py-3 bg-[#1A4484] font-bold rounded-xl text-xs uppercase text-white hover:bg-slate-900 transition-colors shadow-md">
+                                {editingAuthorOriginalName ? 'Update Author' : 'Save Author'}
+                              </button>
                             </div>
                           </>
                         )}
