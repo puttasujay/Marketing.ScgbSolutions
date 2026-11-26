@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { api } from '@/utils/Api';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -18,14 +18,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 import Header from "@/components/Header"; 
 
-// Check if the current browser window is running locally
-const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-
-const RAW_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) 
-  ? import.meta.env.VITE_API_URL 
-  : (isLocalhost ? 'http://localhost:5000' : 'https://api.scgbsolutions.com'); 
-
-const SERVER_URL = RAW_URL.replace(/\/+$/, '');
 
 // Comprehensive Icon Selection Registry
 const AVAILABLE_ICONS = [
@@ -136,8 +128,8 @@ const CreateRole = () => {
   useEffect(() => {
     const fetchAvailableRoles = async () => {
       try {
-        const endpoint = SERVER_URL.endsWith('/api') ? '/roles-rates/names' : '/api/roles-rates/names';
-        const res = await axios.get(`${SERVER_URL}${endpoint}`);
+        const endpoint = '/api/roles-rates/names';
+        const res = await api.get(`${endpoint}`);
         if (res.data && Array.isArray(res.data)) {
           setAvailableRoles(res.data);
         }
@@ -171,8 +163,8 @@ const CreateRole = () => {
       setIsUploadingImage(true);
       const formData = new FormData();
       formData.append('file', featuredImageFile);
-      const uploadEndpoint = SERVER_URL.endsWith('/api') ? '/upload' : '/api/upload';
-      const res = await axios.post(`${SERVER_URL}${uploadEndpoint}`, formData);
+      const uploadEndpoint = '/api/upload';
+      const res = await api.post(`${uploadEndpoint}`, formData);
       setFeaturedImageUrl(res.data.url);
       alert('Featured image uploaded successfully!');
     } catch (err) {
@@ -373,8 +365,8 @@ const CreateRole = () => {
 
     try {
       setIsPublishing(true);
-      const publishEndpoint = SERVER_URL.endsWith('/api') ? '/roles' : '/api/roles';
-      const res = await axios.post(`${SERVER_URL}${publishEndpoint}`, payload);
+      const publishEndpoint = '/api/roles';
+      const res = await api.post(`${publishEndpoint}`, payload);
       alert('Role Page Assembled and Created Successfully!');
       navigate(`/hire-by-role/${res.data.slug}`);
     } catch (err) {

@@ -1,17 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import axios from 'axios';
+import { api } from '@/utils/Api';
 import Papa from 'papaparse';
-
-// Must match the SITES list in CreateBlogs / ManageBlogs
-const SITES = ['Kyamme', 'Manhours On Hire', 'Tasked', 'Founders Counsel', 'Curated for founders'];
+import { SITES, siteLabel } from '@/lib/sites';
 const SERVICE_TAGS = [
   'Accounting', 'Content Writing', 'Design', 'Development', 'Digital Marketing',
   'Legal', 'Recruitment', 'Sales', 'Video Editing', 'Virtual Assistant', 'Others'
 ];
 
-const RAW_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/';
-const SERVER_URL = RAW_URL.replace(/\/+$/, '');
-const PUBLISH_ENDPOINT = SERVER_URL.endsWith('/api') ? '/blogs' : '/api/blogs';
+const PUBLISH_ENDPOINT = '/api/blogs';
 
 const DEFAULT_STYLING = {
   fontSize: '18px',
@@ -202,6 +198,22 @@ const rowsToPosts = (rows, mapping) =>
     })
     .filter((p) => p.title && p.content);
 
+// Imported HTML (WordPress/CSV) has newlines and indentation between tags.
+// Blogs are rendered inside `.ql-editor`, which uses `white-space: pre-wrap`,
+// so that whitespace shows up as blank gaps between list items and blocks.
+// The Quill editor never produces it, so strip whitespace around block-level
+// tags to match what a normal publish (or a re-save in Manage Blogs) sends.
+const BLOCK_TAGS = 'p|ul|ol|li|h[1-6]|blockquote|table|thead|tbody|tfoot|tr|td|th|div|figure|figcaption|hr|br|section|article';
+const BLOCK_TAG_WS = new RegExp(`\\s*(<\\/?(?:${BLOCK_TAGS})\\b[^>]*>)\\s*`, 'gi');
+// Any newline left after that sits inside a paragraph and is an intended line
+// break (WordPress turns these into <br>), so keep it as a real <br>.
+const cleanHtml = (html) =>
+  String(html || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(BLOCK_TAG_WS, '$1')
+    .trim()
+    .replace(/[ \t]*\n[ \t]*/g, '<br>');
+
 const toIsoDate = (value) => {
   if (!value) return undefined;
   const d = new Date(String(value).replace(' ', 'T'));
@@ -232,8 +244,8 @@ const BulkBlogs = ({ onClose }) => {
   const [results, setResults] = useState({}); // id -> { ok, message }
 
   useEffect(() => {
-    axios
-      .get(`${SERVER_URL}/api/authors`)
+    api
+      .get(`/api/authors`)
       .then((res) => {
         setAuthorsList(res.data || []);
         if (res.data?.length) setAuthorChoice(res.data[0].name);
@@ -321,7 +333,7 @@ const BulkBlogs = ({ onClose }) => {
     if (!toPublish.length) return alert('Select at least one post.');
     if (!selectedSites.length) return alert('Select at least one website to publish to.');
     if (!authorChoice) return alert('Select an author.');
-    if (!window.confirm(`Publish ${toPublish.length} post(s) to ${selectedSites.join(', ')}?`)) return;
+    if (!window.confirm(`Publish ${toPublish.length} post(s) to ${selectedSites.map(siteLabel).join(', ')}?`)) return;
 
     setIsPublishing(true);
     setResults({});
@@ -336,7 +348,7 @@ const BulkBlogs = ({ onClose }) => {
 
       const payload = {
         title: post.title.trim(),
-        content: post.content,
+        content: cleanHtml(post.content),
         featuredImage: post.featuredImage,
         faqs: [],
         targetWebsites: selectedSites,
@@ -356,7 +368,7 @@ const BulkBlogs = ({ onClose }) => {
       if (createdAt) payload.createdAt = createdAt;
 
       try {
-        await axios.post(`${SERVER_URL}${PUBLISH_ENDPOINT}`, payload);
+        await api.post(`${PUBLISH_ENDPOINT}`, payload);
         setResults((r) => ({ ...r, [post.id]: { ok: true, message: 'Published' } }));
       } catch (err) {
         // No response at all = blocked by CORS, server down, or connection dropped.
@@ -366,7 +378,7 @@ const BulkBlogs = ({ onClose }) => {
           ? status === 500
             ? `500: ${detail} (often a post with this slug already exists, so check the server log)`
             : `${status}: ${detail}`
-          : `Network error: no response from ${SERVER_URL} (blocked by CORS from ${window.location.origin}, or server unreachable)`;
+          : `Network error: no response from ${api.defaults.baseURL} (blocked by CORS from ${window.location.origin}, or server unreachable)`;
         console.error('Bulk publish failed for', post.title, err);
         setResults((r) => ({ ...r, [post.id]: { ok: false, message } }));
       }
@@ -461,7 +473,7 @@ const BulkBlogs = ({ onClose }) => {
             <div>
               <p className="text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Publish to *</p>
               <div className="flex flex-wrap gap-2">
-                {SITES.map((site) => (
+                {SITES.map(({ key: site, label }) => (
                   <button
                     key={site}
                     type="button"
@@ -472,7 +484,7 @@ const BulkBlogs = ({ onClose }) => {
                         : 'bg-white text-slate-600 border-slate-200 hover:border-[#1A4484]'
                     }`}
                   >
-                    {site}
+                    {label}
                   </button>
                 ))}
               </div>

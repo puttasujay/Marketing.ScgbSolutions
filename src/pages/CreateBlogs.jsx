@@ -1,12 +1,13 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import ReactQuill, { Quill } from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
-import axios from 'axios';
+import { api } from '@/utils/Api';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import BlotFormatter from 'quill-blot-formatter';
 import Header from "@/components/Header";
 import BulkBlogs from "@/components/BulkBlogs";
+import { SITES, siteUrl } from "@/lib/sites";
 const Table = Quill.import('modules/table');
 
 Quill.register({
@@ -15,7 +16,6 @@ Quill.register({
 }, true);
 
 // --- CONSTANTS FOR MULTI-TENANT & SERVICES ---
-const SITES = ['Kyamme', 'Manhours On Hire', 'Tasked', 'Founders Counsel', 'Curated for founders'];
 const SERVICE_TAGS = [
   "Accounting", 
   "Content Writing", 
@@ -31,8 +31,6 @@ const SERVICE_TAGS = [
 ];
 
 // --- FIXED SERVER URL LOGIC ---
-const RAW_URL = import.meta.env.VITE_API_URL || 'https://api.scgbsolutions.com';
-const SERVER_URL = RAW_URL.replace(/\/+$/, '');
 
 const BlogEditor = () => {
   const [title, setTitle] = useState('');
@@ -73,8 +71,8 @@ const BlogEditor = () => {
   useEffect(() => {
     const fetchAuthors = async () => {
       try {
-        const authorsEndpoint = `${SERVER_URL}/api/authors`;
-        const res = await axios.get(authorsEndpoint);
+        const authorsEndpoint = `/api/authors`;
+        const res = await api.get(authorsEndpoint);
         setAuthorsList(res.data);
         
         if (res.data.length > 0) {
@@ -146,7 +144,7 @@ const BlogEditor = () => {
     if (!window.confirm(`Are you sure you want to permanently delete ${authorNameToDelete} from the database?`)) return;
     
     try {
-      await axios.delete(`${SERVER_URL}/api/authors/${encodeURIComponent(authorNameToDelete)}`);
+      await api.delete(`/api/authors/${encodeURIComponent(authorNameToDelete)}`);
       
       const updatedAuthors = authorsList.filter(a => a.name !== authorNameToDelete);
       setAuthorsList(updatedAuthors);
@@ -181,7 +179,7 @@ const BlogEditor = () => {
     };
 
     try {
-      const res = await axios.post(`${SERVER_URL}/api/authors`, newAuthorPayload);
+      const res = await api.post(`/api/authors`, newAuthorPayload);
       const savedAuthor = res.data;
 
       setAuthorsList(prev => {
@@ -212,8 +210,8 @@ const BlogEditor = () => {
       const formData = new FormData();
       formData.append('file', file); 
 
-      const uploadEndpoint = SERVER_URL.endsWith('/api') ? '/upload' : '/api/upload'; 
-      const res = await axios.post(`${SERVER_URL}${uploadEndpoint}`, formData);
+      const uploadEndpoint = '/api/upload'; 
+      const res = await api.post(`${uploadEndpoint}`, formData);
 
       setAuthorImage(res.data.url);
     } catch (err) { 
@@ -263,8 +261,8 @@ const BlogEditor = () => {
       const formData = new FormData();
       formData.append('file', featuredImageFile); 
 
-      const uploadEndpoint = SERVER_URL.endsWith('/api') ? '/upload' : '/api/upload'; 
-      const res = await axios.post(`${SERVER_URL}${uploadEndpoint}`, formData);
+      const uploadEndpoint = '/api/upload'; 
+      const res = await api.post(`${uploadEndpoint}`, formData);
 
       setFeaturedImageUrl(res.data.url);
       alert('Cover image uploaded successfully!');
@@ -292,8 +290,8 @@ const BlogEditor = () => {
       const formData = new FormData();
       formData.append('file', input.files[0]); 
       try {
-        const uploadEndpoint = SERVER_URL.endsWith('/api') ? '/upload' : '/api/upload'; 
-        const res = await axios.post(`${SERVER_URL}${uploadEndpoint}`, formData);
+        const uploadEndpoint = '/api/upload'; 
+        const res = await api.post(`${uploadEndpoint}`, formData);
 
         const editor = quillRef.current?.getEditor();
         if (editor) {
@@ -376,7 +374,7 @@ const BlogEditor = () => {
     if (selectedSites.length === 0) return alert('Please select at least one website.');
     if (!authorName.trim()) return alert('Author name is required!');
 
-    const publishEndpoint = SERVER_URL.endsWith('/api') ? '/blogs' : '/api/blogs';
+    const publishEndpoint = '/api/blogs';
     
     const payload = { 
       title: title.trim(), 
@@ -398,29 +396,20 @@ const BlogEditor = () => {
     };
 
     try {
-      await axios.post(`${SERVER_URL}/api/authors`, {
+      await api.post(`/api/authors`, {
         name: authorName.trim(),
         image: authorImage || '',
         link: authorLink || '',
         description: authorDescription || ''
       });
 
-      const blogRes = await axios.post(`${SERVER_URL}${publishEndpoint}`, payload);
+      const blogRes = await api.post(`${publishEndpoint}`, payload);
       const postedBlog = blogRes.data?.blog || blogRes.data;
       const postedSlug = postedBlog?.slug;
 
       alert('Blog Published Successfully!');
 
-      const SITE_URLS = {
-        "Tasked": "https://www.tasked.in",
-        "Manhours On Hire": "https://manhoursonhire.com",
-        "Curated for founders": "https://curatedforfounders.in",
-        "Founders Counsel": "https://founderscounsel.co",
-        "Kyamme": "https://kyamme.com"
-      };
-
-      const primarySite = selectedSites[0];
-      const targetBaseUrl = SITE_URLS[primarySite];
+      const targetBaseUrl = siteUrl(selectedSites[0]);
 
       if (postedSlug && targetBaseUrl) {
         window.location.href = `${targetBaseUrl}/blogs/${postedSlug}`;
@@ -863,15 +852,15 @@ const BlogEditor = () => {
                   {openSidebarTab === 'sites' && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
                       <div className="px-8 pb-8 space-y-3">
-                        {SITES.map(site => (
+                        {SITES.map(({ key: site, label }) => (
                           <label key={site} className="flex items-center gap-3 cursor-pointer">
-                            <input 
-                              type="checkbox" 
-                              checked={selectedSites.includes(site)} 
+                            <input
+                              type="checkbox"
+                              checked={selectedSites.includes(site)}
                               onChange={() => toggleItem(selectedSites, setSelectedSites, site)}
-                              className="w-5 h-5 rounded border-slate-300 text-[#1A4484] focus:ring-[#1A4484]" 
+                              className="w-5 h-5 rounded border-slate-300 text-[#1A4484] focus:ring-[#1A4484]"
                             />
-                            <span className={`text-sm font-bold transition-colors ${selectedSites.includes(site) ? 'text-[#1A4484]' : 'text-slate-500'}`}>{site}</span>
+                            <span className={`text-sm font-bold transition-colors ${selectedSites.includes(site) ? 'text-[#1A4484]' : 'text-slate-500'}`}>{label}</span>
                           </label>
                         ))}
                       </div>

@@ -1,13 +1,14 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import ReactQuill, { Quill } from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
-import axios from 'axios';
+import { api } from '@/utils/Api';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import BlotFormatter from 'quill-blot-formatter';
 
 // Import your Header component
 import Header from "@/components/Header";
+import { SITES, siteUrl, siteLabel, toSiteKeys } from "@/lib/sites";
 
 // Register Quill Modules
 const Table = Quill.import('modules/table');
@@ -17,22 +18,12 @@ Quill.register({
 }, true);
 
 // --- CONSTANTS ---
-const SITES = ['Kyamme', 'Manhours On Hire', 'Tasked', 'Founders Counsel', 'Curated for founders'];
-const SITE_URLS = { 
-  "Tasked": "https://www.tasked.in", 
-  "Manhours On Hire": "https://manhoursonhire.com", 
-  "Curated for founders": "https://curatedforfounders.in", 
-  "Founders Counsel": "https://founderscounsel.co", 
-  "Kyamme": "https://kyamme.com" 
-};
 const SERVICE_TAGS = [
   "Accounting", "Content Writing", "Design", "Development", 
   "Digital Marketing", "Legal", "Recruitment", "Sales", 
   "Video Editing", "Virtual Assistant", "Others"
 ];
 
-const RAW_URL = import.meta.env.VITE_API_URL || 'https://api.scgbsolutions.com';
-const SERVER_URL = RAW_URL.replace(/\/+$/, '');
 
 // ==========================================
 // 1. ARCHIVE COMPONENT (LISTS ALL BLOGS + POPUP)
@@ -63,7 +54,7 @@ const BlogArchive = ({ onCreate }) => {
   const fetchBlogs = async () => {
     try {
       setLoading(true);
-      const res = await axios.get(`${SERVER_URL}/api/blogs`);
+      const res = await api.get(`/api/blogs`);
       setBlogs(res.data?.blogs || res.data || []);
     } catch (err) {
       console.error("Error fetching blogs:", err);
@@ -75,7 +66,7 @@ const BlogArchive = ({ onCreate }) => {
 
   const fetchAuthors = async () => {
     try {
-      const res = await axios.get(`${SERVER_URL}/api/authors`);
+      const res = await api.get(`/api/authors`);
       setAuthorsList(res.data || []);
     } catch (err) {
       console.error("Failed to fetch authors", err);
@@ -90,13 +81,13 @@ const BlogArchive = ({ onCreate }) => {
   const handleOpenPopup = async (identifier) => {
     try {
       setIsFetchingPopup(true);
-      const res = await axios.get(`${SERVER_URL}/api/blogs/${identifier}`);
+      const res = await api.get(`/api/blogs/${identifier}`);
       const fullBlog = res.data?.blog || res.data;
       
       setPopupBlog(fullBlog);
       setQuickTitle(fullBlog.title || '');
       setQuickContent(fullBlog.content || '');
-      setQuickSites(fullBlog.targetWebsites || []);
+      setQuickSites(toSiteKeys(fullBlog.targetWebsites || []));
       setQuickTags(fullBlog.tags || []);
       setQuickAuthorName(fullBlog.author?.name || '');
       setQuickMetaTitle(fullBlog.metaTitle || '');
@@ -164,7 +155,7 @@ const BlogArchive = ({ onCreate }) => {
       if (quickFeaturedImageFile) {
         const formData = new FormData();
         formData.append('file', quickFeaturedImageFile);
-        const uploadRes = await axios.post(`${SERVER_URL}/api/upload`, formData);
+        const uploadRes = await api.post(`/api/upload`, formData);
         finalImageUrl = uploadRes.data.url;
       }
 
@@ -184,7 +175,7 @@ const BlogArchive = ({ onCreate }) => {
       };
 
       const identifier = popupBlog._id || popupBlog.id;
-      await axios.put(`${SERVER_URL}/api/blogs/${identifier}`, updatedPayload);
+      await api.put(`/api/blogs/${identifier}`, updatedPayload);
       
       alert("Updates saved successfully!");
       
@@ -284,10 +275,10 @@ const BlogArchive = ({ onCreate }) => {
                   <div>
                     <label className="text-xs font-semibold text-slate-600 block mb-2">Target Websites</label>
                     <div className="grid grid-cols-2 gap-2">
-                      {SITES.map(site => (
+                      {SITES.map(({ key: site, label }) => (
                         <label key={site} className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${quickSites.includes(site) ? 'border-[#1A4484] bg-blue-50/50' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
                           <input type="checkbox" checked={quickSites.includes(site)} onChange={() => toggleQuickSite(site)} className="w-3.5 h-3.5 rounded border-slate-300 text-[#1A4484] focus:ring-[#1A4484]" />
-                          <span className={`text-xs font-medium ${quickSites.includes(site) ? 'text-[#1A4484]' : 'text-slate-600'}`}>{site}</span>
+                          <span className={`text-xs font-medium ${quickSites.includes(site) ? 'text-[#1A4484]' : 'text-slate-600'}`}>{label}</span>
                         </label>
                       ))}
                     </div>
@@ -404,8 +395,7 @@ const BlogArchive = ({ onCreate }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {blogs.map((blog) => {
               const identifier = blog._id || blog.id;
-              const primarySite = blog.targetWebsites?.[0] || 'Kyamme';
-              const liveUrl = `${SITE_URLS[primarySite] || 'https://kyamme.com'}/blogs/${blog.slug}`;
+              const liveUrl = `${siteUrl(blog.targetWebsites?.[0]) || 'https://kyamme.com'}/blogs/${blog.slug}`;
               
               return (
                 <div key={identifier} className="bg-white border border-slate-200 shadow-sm hover:shadow-md rounded-2xl p-4 flex flex-col transition-shadow">
@@ -423,7 +413,7 @@ const BlogArchive = ({ onCreate }) => {
                   
                   <div className="flex flex-wrap gap-1.5 mb-4">
                     {blog.targetWebsites?.slice(0, 2).map(site => (
-                      <span key={site} className="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded-md">{site}</span>
+                      <span key={site} className="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded-md">{siteLabel(site)}</span>
                     ))}
                     {blog.targetWebsites?.length > 2 && <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded-md">+{blog.targetWebsites.length - 2}</span>}
                   </div>
@@ -488,7 +478,7 @@ const BlogEditor = ({ onBack }) => {
   useEffect(() => {
     const fetchAuthors = async () => {
       try {
-        const res = await axios.get(`${SERVER_URL}/api/authors`);
+        const res = await api.get(`/api/authors`);
         setAuthorsList(res.data);
         if (res.data.length > 0) {
           handleSelectAuthor(res.data[0]);
@@ -516,7 +506,7 @@ const BlogEditor = ({ onBack }) => {
     if (!authorName.trim()) return alert("Author name required");
     try {
       const payload = { name: authorName.trim(), image: authorImage, link: authorLink, description: authorDescription };
-      const res = await axios.post(`${SERVER_URL}/api/authors`, payload);
+      const res = await api.post(`/api/authors`, payload);
       setAuthorsList(prev => {
         const idx = prev.findIndex(a => a.name.toLowerCase() === res.data.name.toLowerCase());
         if (idx !== -1) { const n = [...prev]; n[idx] = res.data; return n; }
@@ -530,7 +520,7 @@ const BlogEditor = ({ onBack }) => {
     try {
       setIsUploadingAuthorImage(true);
       const formData = new FormData(); formData.append('file', file);
-      const res = await axios.post(`${SERVER_URL}/api/upload`, formData);
+      const res = await api.post(`/api/upload`, formData);
       setAuthorImage(res.data.url);
     } catch (err) { alert('Upload failed.'); } finally { setIsUploadingAuthorImage(false); }
   };
@@ -548,7 +538,7 @@ const BlogEditor = ({ onBack }) => {
     try {
       setIsUploadingImage(true);
       const formData = new FormData(); formData.append('file', featuredImageFile);
-      const res = await axios.post(`${SERVER_URL}/api/upload`, formData);
+      const res = await api.post(`/api/upload`, formData);
       setFeaturedImageUrl(res.data.url); alert('Uploaded successfully!');
     } catch (err) { alert('Upload failed.'); } finally { setIsUploadingImage(false); }
   };
@@ -560,7 +550,7 @@ const BlogEditor = ({ onBack }) => {
       if (!input.files?.[0]) return;
       const formData = new FormData(); formData.append('file', input.files[0]);
       try {
-        const res = await axios.post(`${SERVER_URL}/api/upload`, formData);
+        const res = await api.post(`/api/upload`, formData);
         const editor = quillRef.current?.getEditor();
         if (editor) { const range = editor.getSelection(); editor.insertEmbed(range ? range.index : 0, 'image', res.data.url); }
       } catch (err) { alert('Editor image upload failed.'); }
@@ -604,14 +594,13 @@ const BlogEditor = ({ onBack }) => {
     };
 
     try {
-      await axios.post(`${SERVER_URL}/api/authors`, payload.author); 
-      const blogRes = await axios.post(`${SERVER_URL}/api/blogs`, payload);
+      await api.post(`/api/authors`, payload.author); 
+      const blogRes = await api.post(`/api/blogs`, payload);
       
       alert(`Blog Published Successfully!`);
       
       const postedSlug = blogRes.data?.blog?.slug || blogRes.data?.slug;
-      const primarySite = selectedSites[0];
-      const targetBaseUrl = SITE_URLS[primarySite];
+      const targetBaseUrl = siteUrl(selectedSites[0]);
 
       if (postedSlug && targetBaseUrl) {
         window.location.href = `${targetBaseUrl}/blogs/${postedSlug}`;
@@ -775,10 +764,10 @@ const BlogEditor = ({ onBack }) => {
                 {openSidebarTab === 'sites' && (
                   <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
                     <div className="p-4 space-y-2">
-                      {SITES.map(site => (
+                      {SITES.map(({ key: site, label }) => (
                         <label key={site} className="flex items-center gap-3 p-2 rounded hover:bg-slate-50 cursor-pointer">
                           <input type="checkbox" checked={selectedSites.includes(site)} onChange={() => toggleItem(selectedSites, setSelectedSites, site)} className="rounded border-slate-300 text-[#1A4484] focus:ring-[#1A4484]" />
-                          <span className="text-sm text-slate-700">{site}</span>
+                          <span className="text-sm text-slate-700">{label}</span>
                         </label>
                       ))}
                     </div>

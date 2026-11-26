@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { api } from '@/utils/Api';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -20,12 +20,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 import Header from "@/components/Header";
 
-// Environment setup matching your architecture
-const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-const RAW_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) 
-  ? import.meta.env.VITE_API_URL 
-  : (isLocalhost ? 'http://localhost:5000' : 'https://api.scgbsolutions.com'); 
-const SERVER_URL = RAW_URL.replace(/\/+$/, '');
 
 // Comprehensive Icon Selection Registry
 const AVAILABLE_ICONS = [
@@ -127,8 +121,8 @@ const FullEditModal = ({ roleId, onClose, onSuccess }) => {
   useEffect(() => {
     const fetchAvailableRoles = async () => {
       try {
-        const endpoint = SERVER_URL.endsWith('/api') ? '/roles-rates/names' : '/api/roles-rates/names';
-        const res = await axios.get(`${SERVER_URL}${endpoint}`);
+        const endpoint = '/api/roles-rates/names';
+        const res = await api.get(`${endpoint}`);
         if (res.data && Array.isArray(res.data)) {
           setAvailableRoles(res.data);
         }
@@ -144,8 +138,8 @@ const FullEditModal = ({ roleId, onClose, onSuccess }) => {
     const fetchRoleData = async () => {
       try {
         setIsLoadingData(true);
-        const endpoint = SERVER_URL.endsWith('/api') ? '/roles' : '/api/roles';
-        const res = await axios.get(`${SERVER_URL}${endpoint}`);
+        const endpoint = '/api/roles';
+        const res = await api.get(`${endpoint}`);
         const targetRole = res.data.find(r => r._id === roleId);
         
         if (!targetRole) {
@@ -221,8 +215,8 @@ const FullEditModal = ({ roleId, onClose, onSuccess }) => {
       setIsUploadingImage(true);
       const formData = new FormData();
       formData.append('file', featuredImageFile);
-      const uploadEndpoint = SERVER_URL.endsWith('/api') ? '/upload' : '/api/upload';
-      const res = await axios.post(`${SERVER_URL}${uploadEndpoint}`, formData);
+      const uploadEndpoint = '/api/upload';
+      const res = await api.post(`${uploadEndpoint}`, formData);
       setFeaturedImageUrl(res.data.url);
       alert('Featured image uploaded successfully!');
     } catch (err) { alert('Upload failed.'); } 
@@ -352,8 +346,8 @@ const FullEditModal = ({ roleId, onClose, onSuccess }) => {
 
     try {
       setIsPublishing(true);
-      const publishEndpoint = SERVER_URL.endsWith('/api') ? `/roles/${roleId}` : `/api/roles/${roleId}`;
-      await axios.put(`${SERVER_URL}${publishEndpoint}`, payload);
+      const publishEndpoint = `/api/roles/${roleId}`;
+      await api.put(`${publishEndpoint}`, payload);
       alert('Role Page Updated Successfully!');
       onSuccess();
     } catch (err) {
@@ -744,8 +738,8 @@ const ManageRoles = () => {
   useEffect(() => {
     const fetchAvailableRoles = async () => {
       try {
-        const endpoint = SERVER_URL.endsWith('/api') ? '/roles-rates/names' : '/api/roles-rates/names';
-        const res = await axios.get(`${SERVER_URL}${endpoint}`);
+        const endpoint = '/api/roles-rates/names';
+        const res = await api.get(`${endpoint}`);
         if (res.data && Array.isArray(res.data)) {
           setAvailableRoles(res.data);
         }
@@ -763,8 +757,8 @@ const ManageRoles = () => {
   const fetchRoles = async () => {
     try {
       setIsLoading(true);
-      const endpoint = SERVER_URL.endsWith('/api') ? '/roles' : '/api/roles';
-      const res = await axios.get(`${SERVER_URL}${endpoint}`);
+      const endpoint = '/api/roles';
+      const res = await api.get(`${endpoint}`);
       setRoles(res.data);
     } catch (err) {
       console.error("Failed to fetch roles:", err);
@@ -779,8 +773,8 @@ const ManageRoles = () => {
     if (!isConfirmed) return;
 
     try {
-      const endpoint = SERVER_URL.endsWith('/api') ? `/roles/${id}` : `/api/roles/${id}`;
-      await axios.delete(`${SERVER_URL}${endpoint}`);
+      const endpoint = `/api/roles/${id}`;
+      await api.delete(`${endpoint}`);
       setRoles(roles.filter(role => role._id !== id));
     } catch (err) {
       console.error("Deletion failed:", err);
@@ -822,8 +816,8 @@ const ManageRoles = () => {
         }
       };
 
-      const endpoint = SERVER_URL.endsWith('/api') ? `/roles/${popupRole._id}` : `/api/roles/${popupRole._id}`;
-      await axios.put(`${SERVER_URL}${endpoint}`, updatedPayload);
+      const endpoint = `/api/roles/${popupRole._id}`;
+      await api.put(`${endpoint}`, updatedPayload);
       
       alert("SEO & Basic details updated successfully!");
       fetchRoles();

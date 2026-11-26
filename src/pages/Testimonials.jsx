@@ -1,14 +1,12 @@
 import React, { useState } from "react";
-import axios from "axios";
+import { api } from '@/utils/Api';
 import Header from "@/components/Header";
 
 const SITES = ['Kyamme', 'Manhours On Hire', 'Tasked', 'Founders Counsel', 'Curated for founders'];
 
 // Fallback logic matching your server configuration
-const RAW_URL = import.meta.env.VITE_API_URL || 'https://api.scgbsolutions.com';
-const SERVER_URL = RAW_URL.replace(/\/+$/, '');
-const endpoint = SERVER_URL.endsWith('/api') ? '/testimonials' : '/api/testimonials';
-const uploadEndpoint = SERVER_URL.endsWith('/api') ? '/upload' : '/api/upload';
+const endpoint = '/api/testimonials';
+const uploadEndpoint = '/api/upload';
 
 const TestimonialForm = () => {
   const [name, setName] = useState("");
@@ -36,7 +34,7 @@ const TestimonialForm = () => {
       const formData = new FormData();
       formData.append("file", file);
 
-      const res = await axios.post(`${SERVER_URL}${uploadEndpoint}`, formData);
+      const res = await api.post(`${uploadEndpoint}`, formData);
       setImageUrl(res.data.url);
       alert("Client photo uploaded successfully!");
     } catch (err) {
@@ -75,7 +73,7 @@ const TestimonialForm = () => {
 
     try {
       setIsSubmitting(true);
-      await axios.post(`${SERVER_URL}${endpoint}`, payload);
+      await api.post(`${endpoint}`, payload);
       alert("Testimonial added successfully!");
       
       // Reset form states completely
