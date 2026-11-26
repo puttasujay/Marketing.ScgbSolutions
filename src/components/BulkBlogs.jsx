@@ -328,9 +328,14 @@ const BulkBlogs = ({ onClose }) => {
 
     // Sequential so the API isn't flooded and each result is reported clearly.
     for (const post of toPublish) {
+      // The single-post editor requires a cover image; the API expects one too.
+      if (!post.featuredImage) {
+        setResults((r) => ({ ...r, [post.id]: { ok: false, message: 'Skipped: no featured image found for this post' } }));
+        continue;
+      }
+
       const payload = {
-        title: post.title,
-        slug: post.slug,
+        title: post.title.trim(),
         content: post.content,
         featuredImage: post.featuredImage,
         faqs: [],
@@ -340,16 +345,27 @@ const BulkBlogs = ({ onClose }) => {
         styling: DEFAULT_STYLING,
         author: resolveAuthor(post),
         metaTitle: post.metaTitle || post.title,
-        metaDescription: post.metaDescription,
-        createdAt: toIsoDate(post.date),
+        metaDescription: post.metaDescription || '',
       };
+      // Only send optional fields when they hold a real value. A blank slug ("")
+      // stops the API from generating one from the title and collides on the
+      // unique slug index, which the server reports as a 500.
+      const slug = (post.slug || '').trim();
+      if (slug) payload.slug = slug;
+      const createdAt = toIsoDate(post.date);
+      if (createdAt) payload.createdAt = createdAt;
+
       try {
         await axios.post(`${SERVER_URL}${PUBLISH_ENDPOINT}`, payload);
         setResults((r) => ({ ...r, [post.id]: { ok: true, message: 'Published' } }));
       } catch (err) {
         // No response at all = blocked by CORS, server down, or connection dropped.
+        const status = err.response?.status;
+        const detail = err.response?.data?.error || err.response?.data?.message || err.message;
         const message = err.response
-          ? `${err.response.status}: ${err.response.data?.error || err.response.data?.message || err.message}`
+          ? status === 500
+            ? `500: ${detail} (often a post with this slug already exists, so check the server log)`
+            : `${status}: ${detail}`
           : `Network error: no response from ${SERVER_URL} (blocked by CORS from ${window.location.origin}, or server unreachable)`;
         console.error('Bulk publish failed for', post.title, err);
         setResults((r) => ({ ...r, [post.id]: { ok: false, message } }));

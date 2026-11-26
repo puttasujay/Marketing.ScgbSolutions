@@ -8,6 +8,7 @@ import ProtectedRoute from "@/context/ProtectedRoutes";
 import { Toaster } from "@/components/ui/sonner";
 import { UserProvider } from "@/context/UserContext";
 import ManageRoles from "./pages/ManageRoles";
+import NotFound from "./pages/NotFound";
 
 export default function App() {
  return (
@@ -63,6 +64,10 @@ export default function App() {
         </ProtectedRoute>
        }
       />
+
+      {/* --- Not Found (also used for unauthorized role redirects) --- */}
+      <Route path="/404" element={<NotFound />} />
+      <Route path="*" element={<NotFound />} />
 
       </Routes>
     </BrowserRouter>

@@ -68,6 +68,8 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
         allowedRoles.some((roleKey) => user.role?.[roleKey]);
 
     if (!hasAccess) {
+        // TEMP DEBUG: remove once role shape is confirmed
+        console.warn("🚫 Access denied. allowedRoles:", allowedRoles, "user:", user, "role:", user.role);
         return <Navigate to="/404" replace />;
     }
 
