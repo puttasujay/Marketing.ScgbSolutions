@@ -9,7 +9,7 @@ const SERVICE_TAGS = [
   'Legal', 'Recruitment', 'Sales', 'Video Editing', 'Virtual Assistant', 'Others'
 ];
 
-const RAW_URL = import.meta.env.VITE_API_URL || 'https://api.scgbsolutions.com';
+const RAW_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/';
 const SERVER_URL = RAW_URL.replace(/\/+$/, '');
 const PUBLISH_ENDPOINT = SERVER_URL.endsWith('/api') ? '/blogs' : '/api/blogs';
 
