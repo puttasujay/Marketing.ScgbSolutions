@@ -367,10 +367,8 @@ const BlogEditor = () => {
 
     if (!title.trim()) return alert("Please enter a title.");
     if (!content || content === '<p><br></p>') return alert("Please write some content.");
-    if (!featuredImageUrl) {
-      if (featuredImageFile) return alert('Please click "Confirm Upload" on your cover image first.');
-      return alert('Featured image is required!');
-    }
+    // Cover image is optional, but a chosen file must be uploaded first.
+    if (!featuredImageUrl && featuredImageFile) return alert('Please click "Confirm Upload" on your cover image first.');
     if (selectedSites.length === 0) return alert('Please select at least one website.');
     if (!authorName.trim()) return alert('Author name is required!');
 
@@ -379,7 +377,7 @@ const BlogEditor = () => {
     const payload = { 
       title: title.trim(), 
       content: content, 
-      featuredImage: featuredImageUrl, 
+      featuredImage: featuredImageUrl || '',
       faqs: faqs, 
       targetWebsites: selectedSites,
       tags: selectedTags, 

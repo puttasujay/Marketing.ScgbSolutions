@@ -340,16 +340,11 @@ const BulkBlogs = ({ onClose }) => {
 
     // Sequential so the API isn't flooded and each result is reported clearly.
     for (const post of toPublish) {
-      // The single-post editor requires a cover image; the API expects one too.
-      if (!post.featuredImage) {
-        setResults((r) => ({ ...r, [post.id]: { ok: false, message: 'Skipped: no featured image found for this post' } }));
-        continue;
-      }
-
       const payload = {
         title: post.title.trim(),
         content: cleanHtml(post.content),
-        featuredImage: post.featuredImage,
+        // Optional: posts without a cover publish with an empty image.
+        featuredImage: post.featuredImage || '',
         faqs: [],
         targetWebsites: selectedSites,
         tags: selectedTags,
